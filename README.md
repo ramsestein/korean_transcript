@@ -107,7 +107,7 @@ All other variables have sensible defaults in `backend/app/config.py`.
 - **Backend**: Python 3.12, FastAPI, Pydantic Settings
 - **Frontend**: React 18, TypeScript, Vite
 - **ASR**: OpenAI Whisper API, optional Soniox
-- **LLM**: OpenAI GPT-5.4 series — `gpt-5.4-mini` for reconstruct & translate (configurable per task)
+- **LLM**: OpenAI — `gpt-6-luna` for reconstruct, translate & summary (configurable per task); GPT-5.4 series for vision and judges
 - **Audio**: ffmpeg (Docker), Web Audio API (browser)
 - **Deployment**: Docker Compose, nginx reverse proxy; persistent `logs/` volume for summaries
 - **Auth**: Multi-user with cookies (30-day session)

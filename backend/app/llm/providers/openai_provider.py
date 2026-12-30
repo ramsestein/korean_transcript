@@ -23,12 +23,11 @@ class OpenAIProvider:
         max_tokens: int = 2048,
     ) -> dict:
         messages = self._build_messages(system, user, images)
-        response = await self._client.chat.completions.create(
+        response = await self._create(
             model=model,
             messages=messages,
             response_format={"type": "json_object"},
             max_completion_tokens=max_tokens,
-            temperature=0.2,
         )
         raw = response.choices[0].message.content or "{}"
         logger.debug("OpenAI %s response: %d chars", model, len(raw))
@@ -42,13 +41,28 @@ class OpenAIProvider:
         max_tokens: int = 2048,
     ) -> str:
         messages = self._build_messages(system, user, None)
-        response = await self._client.chat.completions.create(
+        response = await self._create(
             model=model,
             messages=messages,
             max_completion_tokens=max_tokens,
-            temperature=0.2,
         )
         return response.choices[0].message.content or ""
+
+    async def _create(self, **kwargs: Any) -> Any:
+        """Call chat.completions with temperature=0.2, retrying without it
+        if the model rejects the parameter (some reasoning models do)."""
+        try:
+            return await self._client.chat.completions.create(
+                temperature=0.2, **kwargs
+            )
+        except openai.BadRequestError as exc:
+            if "temperature" not in str(exc).lower():
+                raise
+            logger.info(
+                "Model %s rejected temperature; retrying without it",
+                kwargs.get("model"),
+            )
+            return await self._client.chat.completions.create(**kwargs)
 
     def _build_messages(
         self,

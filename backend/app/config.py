@@ -25,16 +25,16 @@ class Settings(BaseSettings):
 
     # LLM stack
     llm_provider_reconstruct: str = "openai"
-    llm_model_reconstruct: str = "gpt-5.4-mini"
+    llm_model_reconstruct: str = "gpt-6-luna"
 
     llm_provider_translate: str = "openai"
-    llm_model_translate: str = "gpt-5.4-mini"
+    llm_model_translate: str = "gpt-6-luna"
 
     llm_provider_vision: str = "openai"
     llm_model_vision: str = "gpt-5.4-nano"
 
     llm_provider_summary: str = "openai"
-    llm_model_summary: str = "gpt-5.4-mini"
+    llm_model_summary: str = "gpt-6-luna"
 
     llm_provider_judge_a: str = "openai"
     llm_model_judge_a: str = "gpt-5.4"
