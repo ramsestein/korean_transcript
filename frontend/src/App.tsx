@@ -43,6 +43,11 @@ export default function App() {
   const recorderRef = useRef<ChunkRecorder | PatchedRecorder | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const segmentMapRef = useRef<Map<string, Segment>>(new Map());
+  // Guards against a double tap on Start creating two sessions/recorders
+  const startingRef = useRef(false);
+  const [starting, setStarting] = useState(false);
+  // Only segments from the current session are shown
+  const activeSidRef = useRef<string | null>(null);
 
   const onChunkUpdate = useCallback((chunk: ChunkInfo) => {
     setChunks(prev => {
@@ -55,7 +60,10 @@ export default function App() {
   }, []);
 
   const handleNewSegments = useCallback((newSegs: Segment[]) => {
-    newSegs.forEach(s => segmentMapRef.current.set(s.segment_id, s));
+    const sid = activeSidRef.current;
+    newSegs
+      .filter(s => sid !== null && s.segment_id.startsWith(`${sid}_`))
+      .forEach(s => segmentMapRef.current.set(s.segment_id, s));
     const sorted = Array.from(segmentMapRef.current.values())
       .sort((a, b) => a.time_start - b.time_start);
     setSegments(sorted);
@@ -97,6 +105,9 @@ export default function App() {
 
   const handleStart = useCallback(async () => {
     if (!language || !token) return;
+    if (startingRef.current) return;
+    startingRef.current = true;
+    setStarting(true);
     setError(null);
     try {
       // Abandon any previous recorder before starting a new one
@@ -107,7 +118,9 @@ export default function App() {
         recorderRef.current = null;
       }
 
+      activeSidRef.current = null;
       const sid = await startSession(token, language, meetingPrompt, CHUNK_SECONDS);
+      activeSidRef.current = sid;
       setSessionId(sid);
 
       // Upload images if any
@@ -146,6 +159,9 @@ export default function App() {
         return;
       }
       setError(msg);
+    } finally {
+      startingRef.current = false;
+      setStarting(false);
     }
   }, [language, meetingPrompt, imageFiles, token, onChunkUpdate, handleNewSegments, handleLogout]);
 
@@ -228,6 +244,7 @@ export default function App() {
     setLivePhotos([]);
     livePhotos.forEach(p => URL.revokeObjectURL(p.preview));
     segmentMapRef.current.clear();
+    activeSidRef.current = null;
   }, [sessionId, livePhotos, token]);
 
   // Show login if no token
@@ -264,6 +281,7 @@ export default function App() {
           imageFiles={imageFiles}
           setImageFiles={setImageFiles}
           onStart={handleStart}
+          starting={starting}
           onViewHistory={handleViewHistory}
         />
       )}
@@ -355,7 +373,7 @@ export default function App() {
 // --- SetupPanel ---
 function SetupPanel({
   language, setLanguage, meetingPrompt, setMeetingPrompt,
-  imageFiles, setImageFiles, onStart, onViewHistory
+  imageFiles, setImageFiles, onStart, starting, onViewHistory
 }: {
   language: Language | null;
   setLanguage: (l: Language) => void;
@@ -364,6 +382,7 @@ function SetupPanel({
   imageFiles: File[];
   setImageFiles: (f: File[]) => void;
   onStart: () => void;
+  starting: boolean;
   onViewHistory: () => void;
 }) {
   return (
@@ -406,8 +425,8 @@ function SetupPanel({
         />
       </div>
 
-      <button className="btn-primary" disabled={!language} onClick={onStart}>
-        🎙 Start Recording
+      <button className="btn-primary" disabled={!language || starting} onClick={onStart}>
+        {starting ? '⏳ Starting…' : '🎙 Start Recording'}
       </button>
       <button className="btn-secondary" style={{ width: '100%', marginTop: 10 }} onClick={onViewHistory}>
         📂 Previous Summaries
